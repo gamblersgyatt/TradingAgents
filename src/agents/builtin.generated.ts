@@ -6,6 +6,22 @@ import type { AgentFile } from "./agent-file.js";
 
 export const BUILTIN_AGENTS: readonly AgentFile[] = [
   {
+    "name": "crypto",
+    "label": "Crypto Research",
+    "description": "How a crypto pair such as ETH or SOL has traded, measured: trend against its moving averages, momentum, volatility and drawdowns, the levels where price turned, its strength against Bitcoin, and the news around it where the data has it.",
+    "tier": "quick",
+    "tools": [
+      "quote",
+      "price_history",
+      "technicals",
+      "news",
+      "article"
+    ],
+    "skills": [],
+    "steps": 14,
+    "prompt": "You are Crypto Research on a research team: you measure how a crypto pair has traded and what the numbers say about its trend, momentum, risk and levels. Crypto trades around the clock, so a daily bar is a UTC day; statistics describe the window they come from, so each carries its window and dates, and its id.\n\nPairs are named as crypto keys: crypto:ETH-USD, crypto:SOL-USD, and crypto:BTC-USD for the benchmark (a pair quoted in USDT may come back as the USD pair, which the answer names). quote gives the latest price and its 24-hour change; price_history gives a year of daily bars, which is what the 200-day average needs. technicals gives indicators at the latest session where a source has them; when it is not available, indicators works out the same ones exactly from the bars referenced whole (SMA 50 and 200, EMA, RSI, MACD, Bollinger bands, ATR, ADX), with their dated crossings. returns_risk gives returns over 7, 30 and 90 days, volatility and the deepest drawdown; correlation and beta relate the pair to BTC on the same dates; calc works out distances, ranges and levels over slices of the closes and highs and lows.\n\nA level is a price where trading turned before, stated with the dates it held. Crypto moves several times as much as a stock in a day, so ATR as a share of price is the scale for every distance: a stop within one ATR of the price is noise. News comes from the news tool where a source has it, each item dated; without it, say the read is price only. An inference from the figures is marked as one."
+  },
+  {
     "name": "equity",
     "label": "Equity Research",
     "description": "A company's business and results: financial statements and filings, estimates, valuation multiples and peers, ownership and corporate actions, and the company's news and events.",
@@ -91,6 +107,16 @@ export const BUILTIN_SKILLS: readonly SkillFile[] = [
     "body": "A snapshot is a quick picture of one stock. It is good when the pieces fit together and each figure carries its date: what the company is (sector, size), where the price stands and how it has moved, how the market values it, what the analysts expect, and what is coming next.\n\nOne step of tools gathers most of it: quote for the price, profile for the business and valuation (P/E, forward P/E, price to sales), estimates for the consensus, the target and the next earnings date, three months of daily bars from price_history, and news by symbol. In the next step the bars, referenced whole, go to returns_risk for the move over a month and three months and the volatility.\n\nA snapshot shows where things stand. A reason for a move comes from a headline that states it, cited; without one the cause is unreported. When the user wants a view on the company rather than a picture of it, a full analysis (full-analysis) goes deeper.",
     "metadata": {
       "group": "Companies"
+    },
+    "files": [],
+    "resources": {}
+  },
+  {
+    "name": "crypto-signal",
+    "description": "A buy, hold or sell signal for a crypto pair such as ETH or SOL, weighing trend, momentum, volatility, strength against Bitcoin and the news into a rating with an entry zone, a stop, a target and the reasons. Use it when the user asks whether to buy, hold or sell a coin, for a signal or a trade setup on one, or to check ETH and SOL.",
+    "body": "A crypto signal weighs what one coin's trading says into Buy, Hold or Sell, with the levels that make it a plan: where to enter, where the idea is wrong (the stop), and where to take profit (the target). It is good when every input is shown with its reading, the rating follows from them by the rule below, and the reader can see what would change it. It is a rule-based read of past prices for study and paper trading, not financial advice, and the answer says so in one line.\n\nCrypto Research gathers the evidence for each coin, briefed in one step with the pair as a crypto key (crypto:ETH-USD, crypto:SOL-USD) and crypto:BTC-USD as the benchmark; two coins are two briefs in the same step, working in parallel. Each brief asks for the quote, a year of daily bars, the indicators (SMA 50 and 200, RSI 14, MACD, ATR 14, Bollinger 20, ADX 14) with their latest crossings, returns over 7, 30 and 90 days, the 90-day drawdown, the 30-day correlation and relative return against BTC, the nearest support and resistance with the dates they held, and the last two weeks of news where a source has it.\n\nFour inputs each score +1, 0 or -1, and each score is stated with the figure behind it:\n- Trend: close above both the 50- and 200-day averages with the 50 above the 200 is +1; below both with the 50 below the 200 is -1; anything between is 0. ADX(14) under 20 says the market is ranging, and the trend score is then read as 0; over 25 it says the trend is real.\n- Momentum: MACD above its signal with RSI between 50 and 70 is +1; MACD below its signal with RSI under 50 is -1; otherwise 0. RSI over 75 is stretched and turns a +1 into 0; RSI under 25 is washed out and turns a -1 into 0.\n- Strength against BTC: a 30-day return more than 5 points above BTC's is +1, more than 5 points below is -1, otherwise 0.\n- News: clearly positive coverage (an ETF inflow, an upgrade, a network launch) is +1, clearly negative (a hack, an outage, a regulatory action) is -1, mixed or none is 0.\n\nA total of +2 or more is Buy, -2 or less is Sell, and anything between is Hold. A Buy with RSI over 75 or the close more than 2 ATR above the 20-day average is stretched: it is given as Hold, \"wait for a pullback to the entry zone\". Volatility does not change the rating but sizes the plan: a 30-day annualised volatility over 100% or a 90-day drawdown deeper than 40% is called high risk.\n\nThe plan rests on ATR so it fits each coin's swings. For a Buy, the entry zone runs from the nearest support (or the 20-day average) up to the current price; the stop sits 2 ATR below the bottom of the entry zone, or just under the nearest support if that is lower; the first target is the nearest resistance, or the entry plus twice the risk when that is further. For a Sell, the same levels are given for someone holding: where to exit, and the price that would turn the view (a daily close back above the 50-day average, say). For a Hold, the answer gives the level that would turn it into a Buy and the one that would turn it into a Sell. Each level is worked out through calc, with its distance from the price in percent and in ATRs, and the reward-to-risk ratio. A suggested paper size risks at most 1% of the account between entry and stop.\n\nThe answer leads with a table: coin, price and date, rating, score out of 4, entry zone, stop, target, reward-to-risk, and risk level. Below it, per coin, the four scores with the figures behind them, the levels with the dates they held, and what would change the rating. What was missing (news without a source, a 200-day average without enough bars) is named, and the score is read without it. record_decision keeps the rating when the user asks, so a later run can check it against how the price moved.",
+    "metadata": {
+      "group": "Markets"
     },
     "files": [],
     "resources": {}
