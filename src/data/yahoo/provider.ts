@@ -9,6 +9,10 @@
  * Yahoo is said not to cover it. Prices are adjusted for splits and dividends by Yahoo's adjusted
  * close; a bar without one is left out, never shown unadjusted. An unfinished session is never
  * returned, and a session is final once a later one has a bar.
+ *
+ * Crypto pairs (crypto:ETH-USD) are Yahoo's CoinMarketCap-sourced pairs on its "CCC" venue, which trade
+ * around the clock with a UTC day as the session. Pairs quoted in a dollar stablecoin (USDT, USDC) are
+ * answered with the USD pair, which the answer's key names.
  */
 
 import YahooFinance from "yahoo-finance2";
@@ -22,6 +26,12 @@ const NAME = "Yahoo";
 
 /** The venues of US listings, as Yahoo names them. */
 const US = ["NMS", "NGM", "NCM", "NAS", "NYQ", "PCX", "BTS", "ASE"];
+
+/** The venue Yahoo names for crypto pairs. */
+const CRYPTO = ["CCC"];
+
+/** Dollar stablecoins, answered with the USD pair Yahoo carries. */
+const STABLE_USD = new Set(["USDT", "USDC", "BUSD", "DAI", "FDUSD"]);
 
 /** MIC -> how Yahoo spells a symbol there, and the venues it reports for it. */
 const VENUES: Record<string, { spell: (symbol: string) => string; venues: readonly string[] }> = {
@@ -205,10 +215,13 @@ export function answeredOrThrown(
 
 /** How Yahoo spells `symbol`, and the venues its listing may be on. */
 function listingOf(key: string): { yahoo: string; venues: readonly string[] } {
-  // Yahoo serves listed securities here; other kinds of instrument are another source's.
+  // Yahoo serves listed securities and crypto pairs here; other kinds of instrument are another source's.
   const { kind, id: symbol } = parseInstrument(key);
+  if (kind === "crypto") return { yahoo: cryptoPair(symbol), venues: CRYPTO };
   if (kind !== "security") {
-    throw new DataError("unsupported", `Yahoo serves listed securities only, not ${key}`, { source: NAME });
+    throw new DataError("unsupported", `Yahoo serves listed securities and crypto pairs only, not ${key}`, {
+      source: NAME,
+    });
   }
   const [mic, code] = symbol.includes(":") ? (symbol.split(":", 2) as [string, string]) : [undefined, symbol];
   if (!mic) return { yahoo: us(code), venues: US };
@@ -217,6 +230,17 @@ function listingOf(key: string): { yahoo: string; venues: readonly string[] } {
     throw new DataError("unsupported", `Yahoo has no symbol for ${symbol}`, { source: NAME });
   }
   return { yahoo: venue.spell(code), venues: venue.venues };
+}
+
+/** How Yahoo spells a crypto pair: BASE-QUOTE, a dollar stablecoin quote read as USD. */
+function cryptoPair(pair: string): string {
+  const [base, quoted] = pair.split("-", 2) as [string, string | undefined];
+  if (!base || !quoted) {
+    throw new DataError("unsupported", `Yahoo spells crypto pairs as BASE-QUOTE, not ${pair}`, {
+      source: NAME,
+    });
+  }
+  return `${base}-${STABLE_USD.has(quoted) ? "USD" : quoted}`;
 }
 
 function elsewhere(symbol: string, venue: string | undefined): DataError {
